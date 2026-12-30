@@ -4,6 +4,8 @@ Shared repair tools reduce the need for every household to buy seldom-used equip
 
 **Fictional sample only.** No real borrowers, addresses, payments, equipment dispatch, or safety certifications. The interface is a workshop for testing scheduling logic.
 
+**Live demo:** [tharun-repairshare.onrender.com](https://tharun-repairshare.onrender.com/) (free isolated memory workshop).
+
 ## Interface previews
 
 ![Verified desktop workshop screenshot](docs/desktop.jpg)
@@ -77,7 +79,7 @@ Pass `X-Workshop-Token` for dashboard and mutations. Maximum 8 KiB JSON per requ
 
 Tests cover capacity invariants, duplicate/replay semantics, eligible FIFO promotion, conflict handling, maintenance, return behavior, stale transition handling, API validation, isolation, production asset serving and Mongo CAS behavior through a fake collection. Optional live Mongo test exercises concurrent reservations and persistence. A fake collection is not evidence of actual Mongo integration.
 
-**Verified:** production build, 16 passing Node tests, 0 failures, 1 skipped real-Mongo test (no server), and npm audit reported 0 vulnerabilities. The desktop and 375px mobile browser smoke passed using a temporary packaged Chromium binary. Actual flow: full-slot waitlist, cancellation promotes oldest eligible request, checkout and return, maintenance block, waitlist and restoration, status filter and reset. No browser page errors or mobile horizontal overflow. Screenshots are from this actual test, not mockups.
+**Verified:** production build, 16 passing Node tests, 0 failures, 1 skipped real-Mongo test (no server), and npm audit reported 0 vulnerabilities. The desktop and 375px mobile browser smoke passed using a temporary packaged Chromium binary. Actual flow: full-slot waitlist, cancellation promotes oldest eligible request, checkout and return, maintenance block, waitlist and restoration, status filter and reset. No browser page errors or mobile horizontal overflow. Screenshots are from this actual test, not mockups. The deployed Render browser workflow was independently verified: full-slot request joined the waitlist, cancellation promoted the oldest eligible request, loan checkout/return succeeded, maintenance restoration promoted a waiting borrower, and reset restored the three seeded bookings.
 
 Reproduce the browser test after building:
 
