@@ -1,0 +1,24 @@
+import { createHash,randomBytes } from 'node:crypto';
+import { MongoClient } from 'mongodb';
+import { initial,DomainError } from './domain.js';
+const ttl=60*60*1000;
+const digest=token=>createHash('sha256').update(token).digest('hex');
+const keyOf=token=>{if(typeof token!=='string'||!/^[a-f0-9]{64}$/.test(token))throw new DomainError('Create a workshop session first.',401);return digest(token);};
+const fresh=()=>({state:initial(),version:0,expiresAt:new Date(Date.now()+ttl)});
+export class MemoryStore {
+  constructor(){this.docs=new Map();this.mode='memory';}
+  async create(){for(const [k,d] of this.docs)if(d.expiresAt<=new Date())this.docs.delete(k);if(this.docs.size>=1000)throw new DomainError('Demo capacity reached. Try again later.',503);const token=randomBytes(32).toString('hex');this.docs.set(digest(token),fresh());return token;}
+  async read(token){const doc=this.docs.get(keyOf(token));if(!doc||doc.expiresAt<=new Date())throw new DomainError('Workshop expired. Create a new one.',401);return structuredClone(doc.state);}
+  async mutate(token,fn){const k=keyOf(token);const doc=this.docs.get(k);if(!doc||doc.expiresAt<=new Date())throw new DomainError('Workshop expired. Create a new one.',401);const state=structuredClone(doc.state);const result=fn(state);this.docs.set(k,{...doc,state,version:doc.version+1});return result;}
+  async close(){}
+}
+export class MongoStore {
+  constructor(collection,client=null){this.collection=collection;this.client=client;this.mode='mongo';}
+  async init(){await this.collection.createIndex({expiresAt:1},{expireAfterSeconds:0});}
+  async create(){const token=randomBytes(32).toString('hex');await this.collection.insertOne({_id:digest(token),...fresh()});return token;}
+  async lookup(token){const id=keyOf(token);const doc=await this.collection.findOne({_id:id,expiresAt:{$gt:new Date()}});if(!doc)throw new DomainError('Workshop expired. Create a new one.',401);return doc;}
+  async read(token){return (await this.lookup(token)).state;}
+  async mutate(token,fn){for(let n=0;n<5;n++){const doc=await this.lookup(token);const state=structuredClone(doc.state);const result=fn(state);const r=await this.collection.updateOne({_id:doc._id,version:doc.version,expiresAt:{$gt:new Date()}},{$set:{state},$inc:{version:1}});if(r.modifiedCount===1)return result;}throw new DomainError('Concurrent update. Retry shortly.',409);}
+  async close(){await this.client?.close();}
+}
+export async function createStore(uri=process.env.MONGODB_URI){if(!uri)return new MemoryStore();const client=new MongoClient(uri,{serverSelectionTimeoutMS:5000});try{await client.connect();const store=new MongoStore(client.db(process.env.MONGODB_DB||'repairshare').collection('workshops'),client);await store.init();return store;}catch(e){await client.close();throw e;}}

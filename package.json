@@ -1,0 +1,26 @@
+{
+  "name": "repairshare-tool-library",
+  "version": "1.0.0",
+  "description": "Shared tool reservation, fair waitlist, and maintenance scheduling workshop",
+  "scripts": {
+    "test": "node --test",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "dev": "vite"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "express": "5.3.0",
+    "mongodb": "8.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.6"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';import {chromium} from 'playwright';import {createApp} from '../server/app.js';import {MemoryStore} from '../server/store.js';
+const server=createApp(new MemoryStore()).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+let browser;try{
+ browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),...(process.env.CHROMIUM_ARGS?{args:JSON.parse(process.env.CHROMIUM_ARGS)}:{})});
+ const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ await page.getByRole('heading',{name:'Tool availability'}).waitFor();
+ await page.getByRole('button',{name:'Request reservation'}).click();
+ await page.getByRole('status').filter({hasText:'added to the waitlist'}).waitFor();
+ const a=page.getByRole('article',{name:'Workshop A Socket wrench set'});await a.getByRole('button',{name:'Cancel'}).click();
+ await page.getByRole('status').filter({hasText:'1 eligible waitlist request promoted'}).waitFor();
+ const b=page.getByRole('article',{name:'Workshop B Socket wrench set'});await b.getByRole('button',{name:'Check out'}).click();
+ await b.getByRole('button',{name:'Mark returned'}).click();
+ await b.getByText('Returned',{exact:true}).waitFor();
+ await page.getByLabel('Tool',{exact:true}).selectOption('T05');await page.getByLabel('Time slot',{exact:true}).selectOption('0');
+ await page.getByRole('button',{name:'Add maintenance block',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'Maintenance slot added'}).waitFor();
+ await page.getByRole('button',{name:'Request reservation',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'added to the waitlist'}).waitFor();
+ await page.locator('.blocks > div').filter({hasText:'Digital multimeter'}).getByRole('button',{name:'Restore'}).click();
+ await page.getByRole('status').filter({hasText:'1 eligible waitlist request(s) promoted'}).waitFor();
+ await page.getByLabel('Filter status').selectOption('confirmed');
+ assert.equal(await page.locator('.bookingrows article').count(),1);
+ await page.getByRole('button',{name:'Reset sample'}).click();
+ await page.getByRole('status').filter({hasText:'Workshop reset'}).waitFor();await page.getByRole('article',{name:'Workshop A Socket wrench set'}).waitFor();
+ assert.equal(await page.locator('.bookingrows article').count(),3);
+ await page.screenshot({path:'test-results/desktop.png',fullPage:true});
+ await page.setViewportSize({width:375,height:812});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+ await page.screenshot({path:'test-results/mobile.png',fullPage:true});assert.deepEqual(errors,[]);
+ console.log('PASS: desktop/mobile rendering, reservation waitlist, promotion, loan workflow, maintenance, filter and reset.');
+}finally{await browser?.close();await new Promise(r=>server.close(r));}
