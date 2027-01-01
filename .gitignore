@@ -6,3 +6,10 @@ dist/
 test-results/
 playwright-report/
 *.log
+
+# Local workshop database and sidecars
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+.local-workshop/
